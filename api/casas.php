@@ -1,0 +1,7 @@
+<?php
+require_once __DIR__ . '/init.php';
+
+$key = preg_replace('/[^a-zA-Z0-9]/', '', (string) ($_GET['chave'] ?? ''));
+$stmt = db()->prepare("SELECT c.id, c.nome, c.descricao, EXISTS (SELECT 1 FROM apps.portaria_usuarios_casas uc INNER JOIN apps.portaria_usuarios u ON u.id = uc.id_usuario AND u.ativo = 1 WHERE uc.id_casa = c.id AND (u.numeros REGEXP '[0-9]' OR EXISTS (SELECT 1 FROM apps.portaria_login_tokens lt INNER JOIN apps.portaria_push_subscriptions ps ON ps.id_usuario = lt.id_usuario AND ps.ativo = 1 WHERE lt.id_usuario = u.id AND lt.expira_em > NOW()))) AS disponivel, (SELECT COUNT(DISTINCT ps.id) FROM apps.portaria_usuarios_casas uc INNER JOIN apps.portaria_usuarios u ON u.id = uc.id_usuario AND u.ativo = 1 INNER JOIN apps.portaria_login_tokens lt ON lt.id_usuario = u.id AND lt.expira_em > NOW() INNER JOIN apps.portaria_push_subscriptions ps ON ps.id_usuario = u.id AND ps.ativo = 1 WHERE uc.id_casa = c.id) AS conectados FROM apps.portaria_casas c INNER JOIN apps.portaria_condominio co ON co.id = c.id_condominio WHERE co.chave = ? AND c.ativo = 1 AND EXISTS (SELECT 1 FROM apps.portaria_usuarios_casas uc INNER JOIN apps.portaria_usuarios u ON u.id = uc.id_usuario AND u.ativo = 1 WHERE uc.id_casa = c.id) ORDER BY c.nome");
+$stmt->execute(array($key));
+json_response(array('ok' => true, 'csrf' => csrf_token(), 'exigir_localizacao' => location_required(), 'casas' => $stmt->fetchAll()));
